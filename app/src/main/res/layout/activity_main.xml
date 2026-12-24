@@ -25,12 +25,35 @@
             android:textStyle="bold" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnUpdate"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="🔄"
+            android:textSize="14sp"
+            android:layout_marginEnd="6dp"
+            app:cornerRadius="20dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBle"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="📡 Pesar"
+            android:textSize="12sp"
+            android:layout_marginEnd="6dp"
+            app:cornerRadius="20dp" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAdd"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
-            android:text="+ Pesagem"
+            android:text="+ Manual"
             android:textColor="@color/bg_dark"
-            android:textSize="13sp"
+            android:textSize="12sp"
             app:backgroundTint="@color/accent"
             app:cornerRadius="20dp" />
     </LinearLayout>

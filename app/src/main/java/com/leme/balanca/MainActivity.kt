@@ -1,17 +1,34 @@
 package com.leme.balanca
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import com.google.android.material.button.MaterialButton
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
@@ -26,6 +43,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvBmi: TextView
     private lateinit var tvFat: TextView
     private lateinit var tvHistoryTitle: TextView
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var scanning = false
+    private var bleDialog: AlertDialog? = null
+    private var lastBleDebug = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,8 +79,179 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnAdd).setOnClickListener {
             showAddDialog()
         }
+        findViewById<MaterialButton>(R.id.btnBle).setOnClickListener {
+            startBleScanWithPermission()
+        }
+        findViewById<MaterialButton>(R.id.btnUpdate).setOnClickListener {
+            checkForUpdate()
+        }
 
         refreshUi()
+    }
+
+    private fun startBleScanWithPermission() {
+        val perms = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.BLUETOOTH_SCAN)
+            }
+            if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+        }
+        if (perms.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, perms.toTypedArray(), 101)
+            return
+        }
+        startBleScan()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101 && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+            startBleScan()
+        } else if (requestCode == 101) {
+            Toast.makeText(this, "Permissão Bluetooth necessária para pesar", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startBleScan() {
+        val btManager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
+        val adapter = btManager.adapter
+        val scanner = adapter?.bluetoothLeScanner
+        if (adapter == null || !adapter.isEnabled || scanner == null) {
+            Toast.makeText(this, "Ative o Bluetooth do celular", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (scanning) return
+        scanning = true
+        lastBleDebug = ""
+
+        bleDialog = AlertDialog.Builder(this)
+            .setTitle("📡 Procurando balança…")
+            .setMessage("Suba na balança agora.\nAguardando sinal Bluetooth LE…")
+            .setNegativeButton("Parar") { _, _ -> stopBleScan() }
+            .setOnDismissListener { stopBleScan() }
+            .show()
+
+        scanner.startScan(scanCallback)
+        handler.postDelayed({
+            if (scanning) {
+                stopBleScan()
+                val msg = if (lastBleDebug.isNotEmpty()) {
+                    "Nenhum formato OKOK reconhecido ainda.\nÚltimo sinal visto:\n$lastBleDebug"
+                } else {
+                    "Nenhuma balança detectada em 15 segundos. Tente novamente com a balança acesa."
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Leitura encerrada")
+                    .setMessage(msg)
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+        }, 15_000)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun stopBleScan() {
+        if (!scanning) return
+        scanning = false
+        try {
+            val btManager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
+            btManager.adapter?.bluetoothLeScanner?.stopScan(scanCallback)
+        } catch (_: Exception) {
+        }
+    }
+
+    private val scanCallback = object : ScanCallback() {
+        @SuppressLint("MissingPermission")
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            val record = result.scanRecord ?: return
+            val name = result.device?.name ?: record.deviceName ?: ""
+            val mfgData = record.manufacturerSpecificData
+            if (mfgData != null && mfgData.size() > 0) {
+                for (i in 0 until mfgData.size()) {
+                    val key = mfgData.keyAt(i)
+                    val bytes = mfgData.valueAt(i) ?: continue
+                    val hex = bytes.joinToString(" ") { String.format("%02X", it) }
+                    if (name.contains("OKOK", true) || name.contains("Scale", true) || name.contains("Chipsea", true) || bytes.size >= 8) {
+                        lastBleDebug = "Nome: $name | ID: 0x${String.format("%04X", key)}\nBytes: $hex"
+                    }
+                    // Decodificação padrão OKOK/Chipsea (2 bytes de peso em big-endian / 100.0 ou / 10.0)
+                    if (bytes.size >= 10 && (name.contains("OKOK", true) || name.contains("Chipsea", true) || key == 0x0131 || key == 0xC000)) {
+                        val raw = ((bytes[2].toInt() and 0xFF) shl 8) or (bytes[3].toInt() and 0xFF)
+                        val w = raw / 100.0
+                        if (w in 20.0..200.0) {
+                            runOnUiThread {
+                                stopBleScan()
+                                bleDialog?.dismiss()
+                                entries.add(0, WeightEntry(System.currentTimeMillis(), w, null))
+                                WeightStore.saveEntries(this@MainActivity, entries)
+                                refreshUi()
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    String.format(Locale("pt", "BR"), "Peso registrado: %.2f kg", w),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            return
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun checkForUpdate() {
+        Toast.makeText(this, "Verificando atualização…", Toast.LENGTH_SHORT).show()
+        thread {
+            try {
+                val conn = URL("https://api.github.com/repos/AndreFranciscoLeme/Balanca/releases/latest")
+                    .openConnection() as HttpURLConnection
+                conn.setRequestProperty("User-Agent", "BalancaApp")
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                if (conn.responseCode != 200) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Nenhuma versão publicada ainda.", Toast.LENGTH_SHORT).show()
+                    }
+                    return@thread
+                }
+                val json = JSONObject(conn.inputStream.bufferedReader().readText())
+                val tag = json.optString("tag_name", "").removePrefix("v")
+                val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
+                val assets = json.optJSONArray("assets")
+                var apkUrl = json.optString("html_url", "")
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val a = assets.getJSONObject(i)
+                        if (a.optString("name").endsWith(".apk")) {
+                            apkUrl = a.optString("browser_download_url")
+                            break
+                        }
+                    }
+                }
+                runOnUiThread {
+                    if (tag.isNotEmpty() && tag != current) {
+                        AlertDialog.Builder(this)
+                            .setTitle("Nova versão: v$tag")
+                            .setMessage("Você está na v$current. Deseja baixar a v$tag?")
+                            .setPositiveButton("Baixar") { _, _ ->
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                            }
+                            .setNegativeButton("Agora não", null)
+                            .show()
+                    } else {
+                        Toast.makeText(this, "Você já está na última versão (v$current)!", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "Erro ao verificar atualização.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun refreshUi() {
