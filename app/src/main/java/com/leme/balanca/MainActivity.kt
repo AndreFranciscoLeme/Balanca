@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.pm.PackageManager
@@ -186,7 +187,10 @@ class MainActivity : AppCompatActivity() {
             .setOnDismissListener { stopBleScan() }
             .show()
 
-        scanner.startScan(scanCallback)
+        val scanSettings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build()
+        scanner.startScan(null, scanSettings, scanCallback)
         handler.postDelayed({
             if (scanning) {
                 stopBleScan()
@@ -220,17 +224,27 @@ class MainActivity : AppCompatActivity() {
         @SuppressLint("MissingPermission")
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val record = result.scanRecord ?: return
+            val addr = result.device?.address ?: ""
             val name = result.device?.name ?: record.deviceName ?: ""
+            val isTargetScale = addr.equals("08:B8:D0:16:8F:31", ignoreCase = true) ||
+                name.contains("OKOK", true) ||
+                name.contains("Chipsea", true)
+
             val mfgData = record.manufacturerSpecificData
+            if (isTargetScale) {
+                val rawHex = record.bytes?.take(32)?.joinToString(" ") { String.format("%02X", it) } ?: ""
+                seenBleDevices["TARGET"] = "Nome: ${name.ifBlank { "(sem nome)" }} | MAC: $addr\nRaw: $rawHex"
+                lastBleDebug = seenBleDevices["TARGET"] ?: ""
+            }
             if (mfgData != null && mfgData.size() > 0) {
                 for (i in 0 until mfgData.size()) {
                     val key = mfgData.keyAt(i)
                     val bytes = mfgData.valueAt(i) ?: continue
-                    if (key in ignoredMfgIds || name.contains("Galaxy", true)) continue
+                    if (!isTargetScale && (key in ignoredMfgIds || name.contains("Galaxy", true))) continue
                     val hex = bytes.joinToString(" ") { String.format("%02X", it) }
                     val idKey = String.format("0x%04X", key)
-                    if (name.contains("OKOK", true) || name.contains("Scale", true) || name.contains("Chipsea", true) || key == 0x43C0 || bytes.size >= 8) {
-                        val info = "Nome: ${name.ifBlank { "(sem nome)" }} | ID: $idKey\nBytes: $hex"
+                    if (isTargetScale || name.contains("Scale", true) || key == 0x43C0 || bytes.size >= 8) {
+                        val info = "Nome: ${name.ifBlank { "(sem nome)" }} | MAC: $addr | ID: $idKey\nBytes: $hex"
                         seenBleDevices[idKey] = info
                         lastBleDebug = info
                     }
