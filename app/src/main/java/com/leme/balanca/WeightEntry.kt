@@ -155,32 +155,6 @@ object WeightStore {
         } catch (_: Exception) {
         }
         list.sortByDescending { it.timestamp }
-        // One-time merge of the 5 December 2026 entries from the second screenshot
-        if (!prefs.getBoolean("sync_dec_2026_v2", false)) {
-            val existingDays = list.map { dayKeyFormat.format(Date(it.timestamp)) }.toMutableSet()
-            val extraDates = listOf(
-                Triple("2026-12-23 08:00", 85.25, null as Double?),
-                Triple("2026-12-19 08:00", 86.8, null as Double?),
-                Triple("2026-12-18 08:00", 86.6, null as Double?),
-                Triple("2026-12-17 08:00", 86.8, null as Double?),
-                Triple("2026-12-12 08:00", 87.1, null as Double?)
-            )
-            var changed = false
-            for ((dt, w, f) in extraDates) {
-                val day = dt.substring(0, 10)
-                if (day !in existingDays) {
-                    val parsed = csvFormat.parse(dt)?.time ?: continue
-                    list.add(WeightEntry(parsed, w, f))
-                    existingDays.add(day)
-                    changed = true
-                }
-            }
-            if (changed) {
-                list.sortByDescending { it.timestamp }
-                saveEntries(context, list)
-            }
-            prefs.edit().putBoolean("sync_dec_2026_v2", true).apply()
-        }
         return list
     }
 }
