@@ -327,11 +327,12 @@ class MainActivity : AppCompatActivity() {
             val fatPct = latest.fat ?: ((1.20 * bmi) + (0.23 * age) - 16.2).coerceIn(5.0, 50.0)
             val leanMass = latest.weight * (1.0 - (fatPct / 100.0))
             val waterPct = ((leanMass * 0.73) / latest.weight) * 100.0
+            val waterLiters = latest.weight * 0.035
             val muscleKg = leanMass * 0.56
             tvExtraMetrics.text = String.format(
                 Locale("pt", "BR"),
-                "💧 Água: %.1f%%  •  🔥 TMB: %.0f kcal  •  💪 Músculo: %.1f kg",
-                waterPct, bmr, muscleKg
+                "💧 Água: %.1f%% (%.1f L/dia)  •  🔥 TMB: %.0f kcal  •  💪 Músculo: %.1f kg",
+                waterPct, waterLiters, bmr, muscleKg
             )
 
             if (entries.size > 1) {
