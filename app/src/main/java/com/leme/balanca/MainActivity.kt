@@ -226,7 +226,28 @@ class MainActivity : AppCompatActivity() {
                     if (name.contains("OKOK", true) || name.contains("Scale", true) || name.contains("Chipsea", true) || bytes.size >= 8) {
                         lastBleDebug = "Nome: $name | ID: 0x${String.format("%04X", key)}\nBytes: $hex"
                     }
-                    // Decodificação padrão OKOK/Chipsea (2 bytes de peso em big-endian / 100.0 ou / 10.0)
+                    // Decodificação específica da balança Chipsea/OKOK (ID 0x43C0): bytes[0..1] = peso em 0.01 kg
+                    if (key == 0x43C0 && bytes.size >= 4) {
+                        val raw = ((bytes[0].toInt() and 0xFF) shl 8) or (bytes[1].toInt() and 0xFF)
+                        val w = raw / 100.0
+                        if (w in 20.0..200.0) {
+                            runOnUiThread {
+                                stopBleScan()
+                                bleDialog?.dismiss()
+                                entries.add(0, WeightEntry(System.currentTimeMillis(), w, null))
+                                WeightStore.saveEntries(this@MainActivity, entries)
+                                refreshUi()
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    String.format(Locale("pt", "BR"), "Peso capturado: %.2f kg", w),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            return
+                        }
+                    }
+
+                    // Decodificação padrão OKOK/Chipsea (2 bytes de peso em big-endian / 100.0)
                     if (bytes.size >= 10 && (name.contains("OKOK", true) || name.contains("Chipsea", true) || key == 0x0131 || key == 0xC000)) {
                         val raw = ((bytes[2].toInt() and 0xFF) shl 8) or (bytes[3].toInt() and 0xFF)
                         val w = raw / 100.0
