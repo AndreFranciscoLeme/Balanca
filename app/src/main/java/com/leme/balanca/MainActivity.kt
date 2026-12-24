@@ -19,12 +19,14 @@ import android.text.InputType
 import android.view.Gravity
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -50,6 +52,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvFat: TextView
     private lateinit var tvExtraMetrics: TextView
     private lateinit var tvHistoryTitle: TextView
+    private lateinit var tvWaterProgress: TextView
+    private lateinit var waterProgressBar: ProgressBar
+    private lateinit var btnTheme: MaterialButton
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var summaryCard: MaterialCardView
+    private lateinit var waterCard: MaterialCardView
+    private lateinit var tvAppTitle: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     private var scanning = false
@@ -69,8 +78,35 @@ class MainActivity : AppCompatActivity() {
         tvFat = findViewById(R.id.tvFat)
         tvExtraMetrics = findViewById(R.id.tvExtraMetrics)
         tvHistoryTitle = findViewById(R.id.tvHistoryTitle)
+        tvWaterProgress = findViewById(R.id.tvWaterProgress)
+        waterProgressBar = findViewById(R.id.waterProgressBar)
+        btnTheme = findViewById(R.id.btnTheme)
+        rootLayout = findViewById(R.id.rootLayout)
+        summaryCard = findViewById(R.id.summaryCard)
+        waterCard = findViewById(R.id.waterCard)
+        tvAppTitle = findViewById(R.id.tvAppTitle)
 
         entries = WeightStore.loadEntries(this)
+
+        btnTheme.setOnClickListener {
+            WeightStore.setLightTheme(this, !WeightStore.isLightTheme(this))
+            applyTheme()
+            refreshUi()
+        }
+        findViewById<MaterialButton>(R.id.btnAddWater).setOnClickListener {
+            WeightStore.addWaterMl(this, 250)
+            refreshUi()
+        }
+        findViewById<MaterialButton>(R.id.btnAddWater).setOnLongClickListener {
+            WeightStore.resetWaterToday(this)
+            Toast.makeText(this, "Água do dia zerada", Toast.LENGTH_SHORT).show()
+            refreshUi()
+            true
+        }
+        summaryCard.setOnClickListener {
+            showEditProfileDialog()
+        }
+        applyTheme()
 
         findViewById<MaterialButton>(R.id.btn7d).setOnClickListener {
             filterMode = 1
@@ -328,12 +364,20 @@ class MainActivity : AppCompatActivity() {
             val leanMass = latest.weight * (1.0 - (fatPct / 100.0))
             val waterPct = ((leanMass * 0.73) / latest.weight) * 100.0
             val waterLiters = latest.weight * 0.035
+            val waterGoalMl = (waterLiters * 1000.0).toInt().coerceAtLeast(1)
+            val waterTodayMl = WeightStore.getWaterTodayMl(this)
             val muscleKg = leanMass * 0.56
             tvExtraMetrics.text = String.format(
                 Locale("pt", "BR"),
                 "💧 Água: %.1f%% (%.1f L/dia)  •  🔥 TMB: %.0f kcal  •  💪 Músculo: %.1f kg",
                 waterPct, waterLiters, bmr, muscleKg
             )
+            tvWaterProgress.text = String.format(
+                Locale("pt", "BR"),
+                "💧 Água hoje: %.2f / %.1f L",
+                waterTodayMl / 1000.0, waterLiters
+            )
+            waterProgressBar.progress = ((waterTodayMl * 100) / waterGoalMl).coerceIn(0, 100)
 
             if (entries.size > 1) {
                 val prev = entries[1]
@@ -504,6 +548,67 @@ class MainActivity : AppCompatActivity() {
         }
 
         return row
+    }
+
+    private fun applyTheme() {
+        val light = WeightStore.isLightTheme(this)
+        val bg = if (light) Color.parseColor("#F2F6F7") else getColor(R.color.bg_dark)
+        val card = if (light) Color.WHITE else getColor(R.color.card_dark)
+        val border = if (light) Color.parseColor("#D5E1E6") else getColor(R.color.card_border)
+        val txtPrimary = if (light) Color.parseColor("#0D1B22") else getColor(R.color.text_primary)
+        val txtSecondary = if (light) Color.parseColor("#4F6670") else getColor(R.color.text_secondary)
+        val extraBg = if (light) Color.parseColor("#E8F2F5") else Color.parseColor("#0D222B")
+
+        rootLayout.setBackgroundColor(bg)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        summaryCard.setCardBackgroundColor(card)
+        summaryCard.strokeColor = border
+        waterCard.setCardBackgroundColor(card)
+        waterCard.strokeColor = border
+        tvAppTitle.setTextColor(txtPrimary)
+        tvCurrentWeight.setTextColor(txtPrimary)
+        tvBmi.setTextColor(txtPrimary)
+        tvFat.setTextColor(txtSecondary)
+        tvExtraMetrics.setTextColor(txtSecondary)
+        tvExtraMetrics.setBackgroundColor(extraBg)
+        tvWaterProgress.setTextColor(txtPrimary)
+        tvHistoryTitle.setTextColor(txtSecondary)
+        btnTheme.text = if (light) "🌙" else "☀️"
+    }
+
+    private fun showEditProfileDialog() {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 12)
+        }
+        val etGoal = EditText(this).apply {
+            hint = "Meta de peso (kg)"
+            setText(String.format(Locale.US, "%.1f", WeightStore.getGoal(this@MainActivity)))
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        val etHeight = EditText(this).apply {
+            hint = "Altura (cm)"
+            setText(WeightStore.getHeightCm(this@MainActivity).toString())
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        layout.addView(etGoal)
+        layout.addView(etHeight)
+
+        AlertDialog.Builder(this)
+            .setTitle("Meta e Altura")
+            .setView(layout)
+            .setPositiveButton("Salvar") { _, _ ->
+                etGoal.text.toString().replace(",", ".").toDoubleOrNull()?.let {
+                    if (it > 0) WeightStore.setGoal(this, it)
+                }
+                etHeight.text.toString().toIntOrNull()?.let {
+                    if (it in 80..250) WeightStore.setHeightCm(this, it)
+                }
+                refreshUi()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun showAddDialog() {

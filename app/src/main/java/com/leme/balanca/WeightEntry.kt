@@ -20,16 +20,59 @@ object WeightStore {
     private const val KEY_ENTRIES = "entries_json"
     private const val KEY_GOAL = "goal_kg"
     private const val KEY_HEIGHT = "height_cm"
+    private const val KEY_LIGHT_THEME = "light_theme"
+    private const val KEY_WATER_DATE = "water_date"
+    private const val KEY_WATER_ML = "water_ml"
 
     private val csvFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
     val displayFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
     val shortDateFormat = SimpleDateFormat("dd/MM", Locale("pt", "BR"))
+    private val dayKeyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     fun getGoal(context: Context): Double =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY_GOAL, 80f).toDouble()
 
+    fun setGoal(context: Context, goalKg: Double) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putFloat(KEY_GOAL, goalKg.toFloat()).apply()
+    }
+
     fun getHeightCm(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_HEIGHT, 180)
+
+    fun setHeightCm(context: Context, heightCm: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_HEIGHT, heightCm).apply()
+    }
+
+    fun isLightTheme(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_LIGHT_THEME, false)
+
+    fun setLightTheme(context: Context, light: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_LIGHT_THEME, light).apply()
+    }
+
+    fun getWaterTodayMl(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val today = dayKeyFormat.format(Date())
+        return if (prefs.getString(KEY_WATER_DATE, "") == today) prefs.getInt(KEY_WATER_ML, 0) else 0
+    }
+
+    fun addWaterMl(context: Context, ml: Int): Int {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val today = dayKeyFormat.format(Date())
+        val current = if (prefs.getString(KEY_WATER_DATE, "") == today) prefs.getInt(KEY_WATER_ML, 0) else 0
+        val next = (current + ml).coerceAtLeast(0)
+        prefs.edit().putString(KEY_WATER_DATE, today).putInt(KEY_WATER_ML, next).apply()
+        return next
+    }
+
+    fun resetWaterToday(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val today = dayKeyFormat.format(Date())
+        prefs.edit().putString(KEY_WATER_DATE, today).putInt(KEY_WATER_ML, 0).apply()
+    }
 
     fun loadEntries(context: Context): MutableList<WeightEntry> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
