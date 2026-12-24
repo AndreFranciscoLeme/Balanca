@@ -248,15 +248,11 @@ class MainActivity : AppCompatActivity() {
                         seenBleDevices[idKey] = info
                         lastBleDebug = info
                     }
-                    // Decodificação específica da balança Chipsea/OKOK (ID 0x43C0)
-                    if (key == 0x43C0 && bytes.size >= 4) {
+                    // Decodificação OKOK C0 (qualquer byte de estado: 0x33C0, 0x43C0, etc.)
+                    // Exemplo real capturado: 0x33C0 | 21 25 17 70 0A 01 25 08 B8 D0 16 8F 31 -> 0x2125 = 8485 -> 84.85 kg
+                    if (((key and 0xFF) == 0xC0 || isTargetScale) && bytes.size >= 4) {
                         val rawBe = ((bytes[0].toInt() and 0xFF) shl 8) or (bytes[1].toInt() and 0xFF)
-                        val rawLe = ((bytes[1].toInt() and 0xFF) shl 8) or (bytes[0].toInt() and 0xFF)
-                        val w = when {
-                            rawBe / 100.0 in 20.0..200.0 -> rawBe / 100.0
-                            rawLe / 100.0 in 20.0..200.0 -> rawLe / 100.0
-                            else -> -1.0
-                        }
+                        val w = rawBe / 100.0
                         if (w in 20.0..200.0) {
                             runOnUiThread {
                                 stopBleScan()
