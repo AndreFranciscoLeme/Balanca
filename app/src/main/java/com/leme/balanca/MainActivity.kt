@@ -67,6 +67,8 @@ class MainActivity : AppCompatActivity() {
     private var scanning = false
     private var bleDialog: AlertDialog? = null
     private var lastBleDebug = ""
+    private val seenBleDevices = linkedMapOf<String, String>()
+    private val ignoredMfgIds = setOf(0x0075, 0x004C, 0x00E0, 0x0006)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -175,6 +177,7 @@ class MainActivity : AppCompatActivity() {
         if (scanning) return
         scanning = true
         lastBleDebug = ""
+        seenBleDevices.clear()
 
         bleDialog = AlertDialog.Builder(this)
             .setTitle("📡 Procurando balança…")
@@ -187,8 +190,9 @@ class MainActivity : AppCompatActivity() {
         handler.postDelayed({
             if (scanning) {
                 stopBleScan()
-                val msg = if (lastBleDebug.isNotEmpty()) {
-                    "Nenhum formato OKOK reconhecido ainda.\nÚltimo sinal visto:\n$lastBleDebug"
+                val msg = if (seenBleDevices.isNotEmpty()) {
+                    "Nenhum formato OKOK reconhecido ainda.\nSinais vistos (ignorando relógio/celular):\n\n" +
+                        seenBleDevices.values.take(5).joinToString("\n\n")
                 } else {
                     "Nenhuma balança detectada em 15 segundos. Tente novamente com a balança acesa."
                 }
@@ -222,14 +226,23 @@ class MainActivity : AppCompatActivity() {
                 for (i in 0 until mfgData.size()) {
                     val key = mfgData.keyAt(i)
                     val bytes = mfgData.valueAt(i) ?: continue
+                    if (key in ignoredMfgIds || name.contains("Galaxy", true)) continue
                     val hex = bytes.joinToString(" ") { String.format("%02X", it) }
-                    if (name.contains("OKOK", true) || name.contains("Scale", true) || name.contains("Chipsea", true) || bytes.size >= 8) {
-                        lastBleDebug = "Nome: $name | ID: 0x${String.format("%04X", key)}\nBytes: $hex"
+                    val idKey = String.format("0x%04X", key)
+                    if (name.contains("OKOK", true) || name.contains("Scale", true) || name.contains("Chipsea", true) || key == 0x43C0 || bytes.size >= 8) {
+                        val info = "Nome: ${name.ifBlank { "(sem nome)" }} | ID: $idKey\nBytes: $hex"
+                        seenBleDevices[idKey] = info
+                        lastBleDebug = info
                     }
-                    // Decodificação específica da balança Chipsea/OKOK (ID 0x43C0): bytes[0..1] = peso em 0.01 kg
+                    // Decodificação específica da balança Chipsea/OKOK (ID 0x43C0)
                     if (key == 0x43C0 && bytes.size >= 4) {
-                        val raw = ((bytes[0].toInt() and 0xFF) shl 8) or (bytes[1].toInt() and 0xFF)
-                        val w = raw / 100.0
+                        val rawBe = ((bytes[0].toInt() and 0xFF) shl 8) or (bytes[1].toInt() and 0xFF)
+                        val rawLe = ((bytes[1].toInt() and 0xFF) shl 8) or (bytes[0].toInt() and 0xFF)
+                        val w = when {
+                            rawBe / 100.0 in 20.0..200.0 -> rawBe / 100.0
+                            rawLe / 100.0 in 20.0..200.0 -> rawLe / 100.0
+                            else -> -1.0
+                        }
                         if (w in 20.0..200.0) {
                             runOnUiThread {
                                 stopBleScan()
