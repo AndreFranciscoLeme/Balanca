@@ -27,13 +27,17 @@ import com.google.android.material.button.MaterialButton
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var entries: MutableList<WeightEntry>
-    private var filterDays: Int = 0 // 0 = Tudo
+    private var filterMode: Int = 1 // 1 = Mês atual, 30 = 30 dias, 0 = Tudo
+    private val expandedMonths = mutableSetOf<String>()
+    private var initializedMonths = false
 
     private lateinit var chart: WeightChartView
     private lateinit var listContainer: LinearLayout
@@ -65,15 +69,15 @@ class MainActivity : AppCompatActivity() {
         entries = WeightStore.loadEntries(this)
 
         findViewById<MaterialButton>(R.id.btn7d).setOnClickListener {
-            filterDays = 7
+            filterMode = 1
             refreshUi()
         }
         findViewById<MaterialButton>(R.id.btn30d).setOnClickListener {
-            filterDays = 30
+            filterMode = 30
             refreshUi()
         }
         findViewById<MaterialButton>(R.id.btnAll).setOnClickListener {
-            filterDays = 0
+            filterMode = 0
             refreshUi()
         }
         findViewById<MaterialButton>(R.id.btnAdd).setOnClickListener {
@@ -287,22 +291,89 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val now = entries.firstOrNull()?.timestamp ?: System.currentTimeMillis()
-        val filtered = if (filterDays == 0) {
-            entries
-        } else {
-            val cutoff = now - filterDays * 86_400_000L
-            entries.filter { it.timestamp >= cutoff }
+        val monthKeyFmt = SimpleDateFormat("yyyy-MM", Locale.US)
+        val monthTitleFmt = SimpleDateFormat("MMMM yyyy", Locale("pt", "BR"))
+        val currentMonthKey = monthKeyFmt.format(System.currentTimeMillis())
+
+        val filteredForChart = when (filterMode) {
+            1 -> {
+                val monthEntries = entries.filter { monthKeyFmt.format(it.timestamp) == currentMonthKey }
+                if (monthEntries.isNotEmpty()) monthEntries else entries.take(10)
+            }
+            30 -> {
+                val now = entries.firstOrNull()?.timestamp ?: System.currentTimeMillis()
+                val cutoff = now - 30 * 86_400_000L
+                entries.filter { it.timestamp >= cutoff }
+            }
+            else -> entries
         }
 
-        chart.setData(filtered, goal)
-        tvHistoryTitle.text = "Marcações (${filtered.size})"
+        chart.setData(filteredForChart, goal)
 
+        if (!initializedMonths) {
+            initializedMonths = true
+            expandedMonths.clear()
+            if (entries.any { monthKeyFmt.format(it.timestamp) == currentMonthKey }) {
+                expandedMonths.add(currentMonthKey)
+            } else {
+                entries.firstOrNull()?.let { expandedMonths.add(monthKeyFmt.format(it.timestamp)) }
+            }
+        }
+
+        val grouped = entries.groupBy { monthKeyFmt.format(it.timestamp) }
+            .toSortedMap(compareByDescending { it })
+
+        tvHistoryTitle.text = "Marcações por mês (${entries.size} no total)"
         listContainer.removeAllViews()
-        filtered.forEachIndexed { idx, entry ->
-            val prev = filtered.getOrNull(idx + 1)
-            val delta = if (prev != null) entry.weight - prev.weight else null
-            listContainer.addView(buildRow(entry, delta))
+
+        grouped.forEach { (key, monthList) ->
+            val isExpanded = expandedMonths.contains(key)
+            val cal = Calendar.getInstance().apply { timeInMillis = monthList.first().timestamp }
+            val titleRaw = monthTitleFmt.format(cal.time)
+            val title = titleRaw.replaceFirstChar { it.uppercase() }
+            val arrow = if (isExpanded) "▾" else "▸"
+
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(28, 20, 28, 20)
+                background = GradientDrawable().apply {
+                    setColor(getColor(R.color.card_dark))
+                    cornerRadius = 20f
+                    setStroke(2, if (isExpanded) getColor(R.color.accent) else getColor(R.color.card_border))
+                }
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                lp.bottomMargin = 12
+                layoutParams = lp
+                setOnClickListener {
+                    if (expandedMonths.contains(key)) expandedMonths.remove(key) else expandedMonths.add(key)
+                    refreshUi()
+                }
+            }
+            header.addView(TextView(this).apply {
+                text = "$arrow  $title"
+                setTextColor(if (isExpanded) getColor(R.color.accent) else getColor(R.color.text_primary))
+                textSize = 15f
+                paint.isFakeBoldText = true
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            header.addView(TextView(this).apply {
+                text = "${monthList.size} pesagens"
+                setTextColor(getColor(R.color.text_secondary))
+                textSize = 12f
+            })
+            listContainer.addView(header)
+
+            if (isExpanded) {
+                monthList.forEachIndexed { idx, entry ->
+                    val prev = monthList.getOrNull(idx + 1)
+                    val delta = if (prev != null) entry.weight - prev.weight else null
+                    listContainer.addView(buildRow(entry, delta))
+                }
+            }
         }
     }
 
