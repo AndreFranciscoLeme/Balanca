@@ -189,6 +189,8 @@ class MainActivity : AppCompatActivity() {
 
         val scanSettings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
+            .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
             .build()
         scanner.startScan(null, scanSettings, scanCallback)
         handler.postDelayed({
@@ -198,7 +200,7 @@ class MainActivity : AppCompatActivity() {
                     "Nenhum formato OKOK reconhecido ainda.\nSinais vistos (ignorando relógio/celular):\n\n" +
                         seenBleDevices.values.take(5).joinToString("\n\n")
                 } else {
-                    "Nenhuma balança detectada em 15 segundos. Tente novamente com a balança acesa."
+                    "Nenhuma balança detectada em 45 segundos. Tente subir na balança com o app já buscando."
                 }
                 AlertDialog.Builder(this)
                     .setTitle("Leitura encerrada")
@@ -206,7 +208,7 @@ class MainActivity : AppCompatActivity() {
                     .setPositiveButton("OK", null)
                     .show()
             }
-        }, 15_000)
+        }, 45_000)
     }
 
     @SuppressLint("MissingPermission")
@@ -235,6 +237,9 @@ class MainActivity : AppCompatActivity() {
                 val rawHex = record.bytes?.take(32)?.joinToString(" ") { String.format("%02X", it) } ?: ""
                 seenBleDevices["TARGET"] = "Nome: ${name.ifBlank { "(sem nome)" }} | MAC: $addr\nRaw: $rawHex"
                 lastBleDebug = seenBleDevices["TARGET"] ?: ""
+                runOnUiThread {
+                    bleDialog?.setMessage("✅ Balança OKOK C0 detectada!\nAguardando estabilizar o peso…")
+                }
             }
             if (mfgData != null && mfgData.size() > 0) {
                 for (i in 0 until mfgData.size()) {
