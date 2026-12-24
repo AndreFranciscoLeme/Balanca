@@ -20,6 +20,14 @@ class WeightChartView @JvmOverloads constructor(
 
     private var entries: List<WeightEntry> = emptyList()
     private var goalKg: Double = 80.0
+    private var lightTheme: Boolean = false
+
+    fun setTheme(light: Boolean) {
+        lightTheme = light
+        gridPaint.color = if (light) Color.parseColor("#DCE6EA") else Color.parseColor("#1E3A46")
+        textPaint.color = if (light) Color.parseColor("#4F6670") else Color.parseColor("#8FA8B2")
+        invalidate()
+    }
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#00D1B2")

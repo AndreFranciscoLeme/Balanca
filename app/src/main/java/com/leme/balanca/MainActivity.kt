@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -25,6 +26,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import org.json.JSONObject
@@ -58,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootLayout: LinearLayout
     private lateinit var summaryCard: MaterialCardView
     private lateinit var waterCard: MaterialCardView
+    private lateinit var chartCard: MaterialCardView
     private lateinit var tvAppTitle: TextView
 
     private val handler = Handler(Looper.getMainLooper())
@@ -84,6 +87,7 @@ class MainActivity : AppCompatActivity() {
         rootLayout = findViewById(R.id.rootLayout)
         summaryCard = findViewById(R.id.summaryCard)
         waterCard = findViewById(R.id.waterCard)
+        chartCard = findViewById(R.id.chartCard)
         tvAppTitle = findViewById(R.id.tvAppTitle)
 
         entries = WeightStore.loadEntries(this)
@@ -432,14 +436,20 @@ class MainActivity : AppCompatActivity() {
             val title = titleRaw.replaceFirstChar { it.uppercase() }
             val arrow = if (isExpanded) "▾" else "▸"
 
+            val light = WeightStore.isLightTheme(this)
+            val hBg = if (light) Color.WHITE else getColor(R.color.card_dark)
+            val hBorder = if (isExpanded) getColor(R.color.accent) else if (light) Color.parseColor("#D5E1E6") else getColor(R.color.card_border)
+            val hTxt = if (isExpanded) getColor(R.color.accent) else if (light) Color.parseColor("#0D1B22") else getColor(R.color.text_primary)
+            val hSub = if (light) Color.parseColor("#4F6670") else getColor(R.color.text_secondary)
+
             val header = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(28, 20, 28, 20)
                 background = GradientDrawable().apply {
-                    setColor(getColor(R.color.card_dark))
+                    setColor(hBg)
                     cornerRadius = 20f
-                    setStroke(2, if (isExpanded) getColor(R.color.accent) else getColor(R.color.card_border))
+                    setStroke(2, hBorder)
                 }
                 val lp = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -454,14 +464,14 @@ class MainActivity : AppCompatActivity() {
             }
             header.addView(TextView(this).apply {
                 text = "$arrow  $title"
-                setTextColor(if (isExpanded) getColor(R.color.accent) else getColor(R.color.text_primary))
+                setTextColor(hTxt)
                 textSize = 15f
                 paint.isFakeBoldText = true
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             header.addView(TextView(this).apply {
                 text = "${monthList.size} pesagens"
-                setTextColor(getColor(R.color.text_secondary))
+                setTextColor(hSub)
                 textSize = 12f
             })
             listContainer.addView(header)
@@ -477,14 +487,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildRow(entry: WeightEntry, delta: Double?): LinearLayout {
+        val light = WeightStore.isLightTheme(this)
+        val rowBg = if (light) Color.WHITE else getColor(R.color.card_dark)
+        val rowBorder = if (light) Color.parseColor("#D5E1E6") else getColor(R.color.card_border)
+        val rowTxt = if (light) Color.parseColor("#0D1B22") else getColor(R.color.text_primary)
+        val rowSub = if (light) Color.parseColor("#4F6670") else getColor(R.color.text_secondary)
+
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(32, 24, 32, 24)
             background = GradientDrawable().apply {
-                setColor(getColor(R.color.card_dark))
+                setColor(rowBg)
                 cornerRadius = 24f
-                setStroke(2, getColor(R.color.card_border))
+                setStroke(2, rowBorder)
             }
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -500,13 +516,13 @@ class MainActivity : AppCompatActivity() {
         }
         left.addView(TextView(this).apply {
             text = WeightStore.displayFormat.format(entry.timestamp)
-            setTextColor(getColor(R.color.text_primary))
+            setTextColor(rowTxt)
             textSize = 14f
         })
         if (entry.fat != null) {
             left.addView(TextView(this).apply {
                 text = String.format(Locale("pt", "BR"), "Gordura: %.1f%%", entry.fat)
-                setTextColor(getColor(R.color.text_secondary))
+                setTextColor(rowSub)
                 textSize = 12f
             })
         }
@@ -517,7 +533,7 @@ class MainActivity : AppCompatActivity() {
         }
         right.addView(TextView(this).apply {
             text = String.format(Locale("pt", "BR"), "%.2f kg", entry.weight)
-            setTextColor(getColor(R.color.text_primary))
+            setTextColor(rowTxt)
             textSize = 16f
             paint.isFakeBoldText = true
         })
@@ -562,10 +578,26 @@ class MainActivity : AppCompatActivity() {
         rootLayout.setBackgroundColor(bg)
         window.statusBarColor = bg
         window.navigationBarColor = bg
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = light
+
         summaryCard.setCardBackgroundColor(card)
         summaryCard.strokeColor = border
         waterCard.setCardBackgroundColor(card)
         waterCard.strokeColor = border
+        chartCard.setCardBackgroundColor(card)
+        chartCard.strokeColor = border
+        chart.setTheme(light)
+
+        val chipBg = if (light) Color.parseColor("#E3ECEF") else Color.parseColor("#253640")
+        val chipTxt = if (light) Color.parseColor("#0D1B22") else getColor(R.color.text_primary)
+        listOf(R.id.btn7d, R.id.btn30d, R.id.btnAll, R.id.btnBle, R.id.btnUpdate, R.id.btnTheme).forEach { id ->
+            findViewById<MaterialButton>(id).apply {
+                backgroundTintList = ColorStateList.valueOf(chipBg)
+                setTextColor(chipTxt)
+            }
+        }
+
         tvAppTitle.setTextColor(txtPrimary)
         tvCurrentWeight.setTextColor(txtPrimary)
         tvBmi.setTextColor(txtPrimary)

@@ -266,6 +266,7 @@
 
     <!-- Gráfico -->
     <com.google.android.material.card.MaterialCardView
+        android:id="@+id/chartCard"
         android:layout_width="match_parent"
         android:layout_height="220dp"
         app:cardBackgroundColor="@color/card_dark"
