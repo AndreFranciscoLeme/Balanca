@@ -23,8 +23,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.content.FileProvider
 import com.google.android.material.button.MaterialButton
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -35,7 +37,7 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity() {
 
     private lateinit var entries: MutableList<WeightEntry>
-    private var filterMode: Int = 1 // 1 = Mês atual, 30 = 30 dias, 0 = Tudo
+    private var filterMode: Int = 30 // 1 = Mês atual, 30 = 30 dias, 0 = Tudo
     private val expandedMonths = mutableSetOf<String>()
     private var initializedMonths = false
 
@@ -46,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvGoalInfo: TextView
     private lateinit var tvBmi: TextView
     private lateinit var tvFat: TextView
+    private lateinit var tvExtraMetrics: TextView
     private lateinit var tvHistoryTitle: TextView
 
     private val handler = Handler(Looper.getMainLooper())
@@ -64,6 +67,7 @@ class MainActivity : AppCompatActivity() {
         tvGoalInfo = findViewById(R.id.tvGoalInfo)
         tvBmi = findViewById(R.id.tvBmi)
         tvFat = findViewById(R.id.tvFat)
+        tvExtraMetrics = findViewById(R.id.tvExtraMetrics)
         tvHistoryTitle = findViewById(R.id.tvHistoryTitle)
 
         entries = WeightStore.loadEntries(this)
@@ -241,8 +245,8 @@ class MainActivity : AppCompatActivity() {
                         AlertDialog.Builder(this)
                             .setTitle("Nova versão: v$tag")
                             .setMessage("Você está na v$current. Deseja baixar a v$tag?")
-                            .setPositiveButton("Baixar") { _, _ ->
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                            .setPositiveButton("Baixar e instalar") { _, _ ->
+                                downloadAndInstallApk(apkUrl, tag)
                             }
                             .setNegativeButton("Agora não", null)
                             .show()
@@ -253,6 +257,42 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 runOnUiThread {
                     Toast.makeText(this, "Erro ao verificar atualização.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun downloadAndInstallApk(apkUrl: String, tag: String) {
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Baixando v$tag…")
+            .setMessage("Aguarde alguns segundos…")
+            .setCancelable(false)
+            .show()
+
+        thread {
+            try {
+                val outFile = File(cacheDir, "balanca-update.apk")
+                if (outFile.exists()) outFile.delete()
+                val conn = URL(apkUrl).openConnection() as HttpURLConnection
+                conn.instanceFollowRedirects = true
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                conn.inputStream.use { input ->
+                    outFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                val apkUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", outFile)
+                runOnUiThread {
+                    dlg.dismiss()
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(apkUri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    dlg.dismiss()
+                    Toast.makeText(this, "Erro ao baixar: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -279,6 +319,20 @@ class MainActivity : AppCompatActivity() {
             } else {
                 "Gordura: --"
             }
+
+            // Métricas de bioimpedância estimadas (homem, 180cm, 35 anos)
+            val heightCm = WeightStore.getHeightCm(this)
+            val age = 35
+            val bmr = (10.0 * latest.weight) + (6.25 * heightCm) - (5.0 * age) + 5.0
+            val fatPct = latest.fat ?: ((1.20 * bmi) + (0.23 * age) - 16.2).coerceIn(5.0, 50.0)
+            val leanMass = latest.weight * (1.0 - (fatPct / 100.0))
+            val waterPct = ((leanMass * 0.73) / latest.weight) * 100.0
+            val muscleKg = leanMass * 0.56
+            tvExtraMetrics.text = String.format(
+                Locale("pt", "BR"),
+                "💧 Água: %.1f%%  •  🔥 TMB: %.0f kcal  •  💪 Músculo: %.1f kg",
+                waterPct, bmr, muscleKg
+            )
 
             if (entries.size > 1) {
                 val prev = entries[1]
