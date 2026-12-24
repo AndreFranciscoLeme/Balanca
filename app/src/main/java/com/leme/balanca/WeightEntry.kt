@@ -1,0 +1,91 @@
+package com.leme.balanca
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class WeightEntry(
+    val timestamp: Long,
+    val weight: Double,
+    val fat: Double?
+)
+
+object WeightStore {
+    private const val PREFS = "leme_balanca_prefs"
+    private const val KEY_ENTRIES = "entries_json"
+    private const val KEY_GOAL = "goal_kg"
+    private const val KEY_HEIGHT = "height_cm"
+
+    private val csvFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+    val displayFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
+    val shortDateFormat = SimpleDateFormat("dd/MM", Locale("pt", "BR"))
+
+    fun getGoal(context: Context): Double =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY_GOAL, 80f).toDouble()
+
+    fun getHeightCm(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_HEIGHT, 180)
+
+    fun loadEntries(context: Context): MutableList<WeightEntry> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_ENTRIES, null)
+        if (raw == null) {
+            val imported = importInitialCsv(context)
+            saveEntries(context, imported)
+            return imported
+        }
+        val list = mutableListOf<WeightEntry>()
+        val arr = JSONArray(raw)
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            val fat = if (obj.has("fat") && !obj.isNull("fat")) obj.getDouble("fat") else null
+            list.add(WeightEntry(obj.getLong("ts"), obj.getDouble("w"), fat))
+        }
+        list.sortByDescending { it.timestamp }
+        return list
+    }
+
+    fun saveEntries(context: Context, entries: List<WeightEntry>) {
+        val arr = JSONArray()
+        for (e in entries) {
+            val obj = JSONObject()
+            obj.put("ts", e.timestamp)
+            obj.put("w", e.weight)
+            if (e.fat != null) obj.put("fat", e.fat)
+            arr.put(obj)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ENTRIES, arr.toString())
+            .apply()
+    }
+
+    private fun importInitialCsv(context: Context): MutableList<WeightEntry> {
+        val list = mutableListOf<WeightEntry>()
+        try {
+            context.assets.open("historico_inicial.csv").use { stream ->
+                BufferedReader(InputStreamReader(stream)).useLines { lines ->
+                    lines.drop(1).forEach { line ->
+                        val parts = line.split(",")
+                        if (parts.size >= 2) {
+                            val date = csvFormat.parse(parts[0].trim())
+                            val w = parts[1].trim().toDoubleOrNull()
+                            val fat = if (parts.size >= 3) parts[2].trim().toDoubleOrNull() else null
+                            if (date != null && w != null) {
+                                list.add(WeightEntry(date.time, w, fat))
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        list.sortByDescending { it.timestamp }
+        return list
+    }
+}
