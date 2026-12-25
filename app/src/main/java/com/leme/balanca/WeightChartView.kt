@@ -24,8 +24,11 @@ class WeightChartView @JvmOverloads constructor(
 
     fun setTheme(light: Boolean) {
         lightTheme = light
-        gridPaint.color = if (light) Color.parseColor("#DCE6EA") else Color.parseColor("#1E3A46")
-        textPaint.color = if (light) Color.parseColor("#4F6670") else Color.parseColor("#8FA8B2")
+        gridPaint.color = if (light) Color.parseColor("#E6E8EE") else Color.parseColor("#1E3A46")
+        textPaint.color = if (light) Color.parseColor("#64748B") else Color.parseColor("#8FA8B2")
+        val accent = if (light) Color.parseColor("#D4A037") else Color.parseColor("#00D1B2")
+        linePaint.color = accent
+        dotPaint.color = accent
         invalidate()
     }
 
@@ -134,8 +137,8 @@ class WeightChartView @JvmOverloads constructor(
 
         fillPaint.shader = LinearGradient(
             0f, padTop, 0f, padTop + chartH,
-            Color.parseColor("#5500D1B2"),
-            Color.parseColor("#0000D1B2"),
+            Color.parseColor(if (lightTheme) "#44D4A037" else "#5500D1B2"),
+            Color.parseColor(if (lightTheme) "#00D4A037" else "#0000D1B2"),
             Shader.TileMode.CLAMP
         )
         canvas.drawPath(fillPath, fillPaint)
