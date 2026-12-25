@@ -638,10 +638,41 @@ class MainActivity : AppCompatActivity() {
         backupRow.addView(btnImport)
         listContainer.addView(backupRow)
 
+        val btnReset = MaterialButton(this).apply {
+            text = "Zerar aplicativo"
+            textSize = 12f
+            isAllCaps = false
+            cornerRadius = (12 * density).toInt()
+            backgroundTintList = ColorStateList.valueOf(btnBgColor)
+            setTextColor(Color.parseColor("#EF4444"))
+            strokeColor = ColorStateList.valueOf(btnBorderColor)
+            strokeWidth = (1 * density).toInt()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (40 * density).toInt()
+            ).apply {
+                topMargin = (8 * density).toInt()
+            }
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Zerar aplicativo?")
+                    .setMessage("Isso vai apagar todas as pesagens e a água de hoje. Exporte um backup antes se quiser guardar os dados.")
+                    .setPositiveButton("Zerar tudo") { _, _ ->
+                        WeightStore.clearAllData(this@MainActivity)
+                        entries.clear()
+                        refreshUi()
+                        Toast.makeText(this@MainActivity, "Aplicativo zerado!", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+        }
+        listContainer.addView(btnReset)
+
         val appVersion = try {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "3.3"
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "3.4"
         } catch (_: Exception) {
-            "3.3"
+            "3.4"
         }
         listContainer.addView(TextView(this).apply {
             text = "Balança • v$appVersion"
