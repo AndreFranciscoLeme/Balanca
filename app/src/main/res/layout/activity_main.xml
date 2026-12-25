@@ -167,7 +167,7 @@
                 android:gravity="center"
                 android:layout_marginTop="12dp"
                 android:paddingTop="10dp"
-                android:background="#0D222B"
+                android:background="#F7F8FA"
                 android:paddingBottom="10dp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
