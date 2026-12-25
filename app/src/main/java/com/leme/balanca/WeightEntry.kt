@@ -134,6 +134,64 @@ object WeightStore {
             .apply()
     }
 
+    fun exportBackupJson(context: Context): String {
+        val entries = loadEntries(context)
+        val arr = JSONArray()
+        for (e in entries) {
+            val obj = JSONObject()
+            obj.put("ts", e.timestamp)
+            obj.put("w", e.weight)
+            if (e.fat != null) obj.put("fat", e.fat)
+            arr.put(obj)
+        }
+        val root = JSONObject()
+        root.put("app", "Balanca")
+        root.put("version", 1)
+        root.put("exportedAt", System.currentTimeMillis())
+        root.put("goalKg", getGoal(context))
+        root.put("heightCm", getHeightCm(context))
+        root.put("entries", arr)
+        return root.toString(2)
+    }
+
+    fun importBackupJson(context: Context, jsonText: String): Int {
+        val trimmed = jsonText.trim()
+        val arr: JSONArray
+        if (trimmed.startsWith("[")) {
+            arr = JSONArray(trimmed)
+        } else {
+            val root = JSONObject(trimmed)
+            if (root.has("goalKg") && !root.isNull("goalKg")) {
+                val goal = root.optDouble("goalKg", -1.0)
+                if (goal > 0) setGoal(context, goal)
+            }
+            if (root.has("heightCm") && !root.isNull("heightCm")) {
+                val height = root.optInt("heightCm", -1)
+                if (height in 80..250) setHeightCm(context, height)
+            }
+            arr = root.getJSONArray("entries")
+        }
+
+        val current = loadEntries(context)
+        val byTimestamp = linkedMapOf<Long, WeightEntry>()
+        for (e in current) byTimestamp[e.timestamp] = e
+
+        var importedCount = 0
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            val ts = obj.getLong("ts")
+            val w = obj.getDouble("w")
+            if (w <= 0) continue
+            val fat = if (obj.has("fat") && !obj.isNull("fat")) obj.getDouble("fat") else null
+            byTimestamp[ts] = WeightEntry(ts, w, fat)
+            importedCount++
+        }
+
+        val merged = byTimestamp.values.sortedByDescending { it.timestamp }
+        saveEntries(context, merged)
+        return importedCount
+    }
+
     private fun importInitialCsv(context: Context): MutableList<WeightEntry> {
         val list = mutableListOf<WeightEntry>()
         try {

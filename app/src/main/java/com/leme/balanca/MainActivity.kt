@@ -24,6 +24,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
@@ -70,6 +71,38 @@ class MainActivity : AppCompatActivity() {
     private var lastBleDebug = ""
     private val seenBleDevices = linkedMapOf<String, String>()
     private val ignoredMfgIds = setOf(0x0075, 0x004C, 0x00E0, 0x0006)
+
+    private val exportBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            val json = WeightStore.exportBackupJson(this)
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+            } ?: throw IllegalStateException("Não foi possível abrir o arquivo.")
+            Toast.makeText(this, "Backup exportado com sucesso!", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Erro ao exportar: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val importBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            val text = contentResolver.openInputStream(uri)?.use { input ->
+                input.bufferedReader(Charsets.UTF_8).readText()
+            } ?: throw IllegalStateException("Não foi possível ler o arquivo.")
+            val count = WeightStore.importBackupJson(this, text)
+            entries = WeightStore.loadEntries(this)
+            refreshUi()
+            Toast.makeText(this, "Backup importado ($count medições)!", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Erro ao importar backup: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -557,18 +590,65 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val appVersion = try {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "3.2"
-        } catch (_: Exception) {
-            "3.2"
-        }
         val footerLight = WeightStore.isLightTheme(this)
+        val backupRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, 20, 0, 4)
+        }
+        val btnBgColor = Color.parseColor(if (footerLight) "#FFFFFF" else "#151E22")
+        val btnBorderColor = Color.parseColor(if (footerLight) "#E6E8EE" else "#243238")
+        val btnTxtColor = Color.parseColor(if (footerLight) "#0F172A" else "#F1F5F9")
+        val density = resources.displayMetrics.density
+
+        val btnExport = MaterialButton(this).apply {
+            text = "Exportar backup"
+            textSize = 12f
+            isAllCaps = false
+            cornerRadius = (12 * density).toInt()
+            backgroundTintList = ColorStateList.valueOf(btnBgColor)
+            setTextColor(btnTxtColor)
+            strokeColor = ColorStateList.valueOf(btnBorderColor)
+            strokeWidth = (1 * density).toInt()
+            layoutParams = LinearLayout.LayoutParams(0, (40 * density).toInt(), 1f).apply {
+                marginEnd = (6 * density).toInt()
+            }
+            setOnClickListener {
+                val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(System.currentTimeMillis())
+                exportBackupLauncher.launch("balanca-backup-$dateStr.json")
+            }
+        }
+        val btnImport = MaterialButton(this).apply {
+            text = "Importar backup"
+            textSize = 12f
+            isAllCaps = false
+            cornerRadius = (12 * density).toInt()
+            backgroundTintList = ColorStateList.valueOf(btnBgColor)
+            setTextColor(btnTxtColor)
+            strokeColor = ColorStateList.valueOf(btnBorderColor)
+            strokeWidth = (1 * density).toInt()
+            layoutParams = LinearLayout.LayoutParams(0, (40 * density).toInt(), 1f).apply {
+                marginStart = (6 * density).toInt()
+            }
+            setOnClickListener {
+                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            }
+        }
+        backupRow.addView(btnExport)
+        backupRow.addView(btnImport)
+        listContainer.addView(backupRow)
+
+        val appVersion = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "3.3"
+        } catch (_: Exception) {
+            "3.3"
+        }
         listContainer.addView(TextView(this).apply {
             text = "Balança • v$appVersion"
             textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor(if (footerLight) "#64748B" else "#8FA3B0"))
-            setPadding(0, 28, 0, 20)
+            setPadding(0, 18, 0, 20)
         })
     }
 
