@@ -508,10 +508,11 @@ class MainActivity : AppCompatActivity() {
             val arrow = if (isExpanded) "▾" else "▸"
 
             val light = WeightStore.isLightTheme(this)
-            val hBg = if (light) Color.WHITE else getColor(R.color.card_dark)
-            val hBorder = if (isExpanded) getColor(R.color.accent) else if (light) Color.parseColor("#D5E1E6") else getColor(R.color.card_border)
-            val hTxt = if (isExpanded) getColor(R.color.accent) else if (light) Color.parseColor("#0D1B22") else getColor(R.color.text_primary)
-            val hSub = if (light) Color.parseColor("#4F6670") else getColor(R.color.text_secondary)
+            val hBg = if (light) Color.WHITE else Color.parseColor("#151E22")
+            val accentCol = Color.parseColor(if (light) "#D4A037" else "#00D1B2")
+            val hBorder = if (isExpanded) accentCol else Color.parseColor(if (light) "#E6E8EE" else "#243238")
+            val hTxt = if (isExpanded) accentCol else Color.parseColor(if (light) "#0F172A" else "#F1F5F9")
+            val hSub = Color.parseColor(if (light) "#64748B" else "#8FA3B0")
 
             val header = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
