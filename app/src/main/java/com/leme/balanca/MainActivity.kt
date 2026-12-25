@@ -556,14 +556,28 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+
+        val appVersion = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "3.2"
+        } catch (_: Exception) {
+            "3.2"
+        }
+        val footerLight = WeightStore.isLightTheme(this)
+        listContainer.addView(TextView(this).apply {
+            text = "Balança • v$appVersion"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor(if (footerLight) "#64748B" else "#8FA3B0"))
+            setPadding(0, 28, 0, 20)
+        })
     }
 
     private fun buildRow(entry: WeightEntry, delta: Double?): LinearLayout {
         val light = WeightStore.isLightTheme(this)
-        val rowBg = if (light) Color.WHITE else getColor(R.color.card_dark)
-        val rowBorder = if (light) Color.parseColor("#D5E1E6") else getColor(R.color.card_border)
-        val rowTxt = if (light) Color.parseColor("#0D1B22") else getColor(R.color.text_primary)
-        val rowSub = if (light) Color.parseColor("#4F6670") else getColor(R.color.text_secondary)
+        val rowBg = if (light) Color.WHITE else Color.parseColor("#151E22")
+        val rowBorder = Color.parseColor(if (light) "#E6E8EE" else "#243238")
+        val rowTxt = Color.parseColor(if (light) "#0F172A" else "#F1F5F9")
+        val rowSub = Color.parseColor(if (light) "#64748B" else "#8FA3B0")
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
