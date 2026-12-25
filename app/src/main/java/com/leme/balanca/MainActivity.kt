@@ -427,12 +427,12 @@ class MainActivity : AppCompatActivity() {
             val muscleKg = leanMass * 0.56
             tvExtraMetrics.text = String.format(
                 Locale("pt", "BR"),
-                "💧 Água: %.1f%% (%.1f L/dia)  •  🔥 TMB: %.0f kcal  •  💪 Músculo: %.1f kg",
+                "Água %.1f%% (%.1f L/dia)  •  TMB %.0f kcal  •  Músculo %.1f kg",
                 waterPct, waterLiters, bmr, muscleKg
             )
             tvWaterProgress.text = String.format(
                 Locale("pt", "BR"),
-                "💧 Água hoje: %.2f / %.1f L",
+                "Água hoje: %.2f / %.1f L",
                 waterTodayMl / 1000.0, waterLiters
             )
             waterProgressBar.progress = ((waterTodayMl * 100) / waterGoalMl).coerceIn(0, 100)
@@ -466,6 +466,23 @@ class MainActivity : AppCompatActivity() {
         }
 
         chart.setData(filteredForChart, goal)
+
+        val isLight = WeightStore.isLightTheme(this)
+        val activeBg = Color.parseColor(if (isLight) "#D4A037" else "#00D1B2")
+        val inactiveBg = Color.parseColor(if (isLight) "#FFFFFF" else "#253640")
+        val activeTxt = Color.parseColor(if (isLight) "#FFFFFF" else "#071014")
+        val inactiveTxt = Color.parseColor(if (isLight) "#0F172A" else "#F1F5F9")
+        listOf(
+            R.id.btn7d to 1,
+            R.id.btn30d to 30,
+            R.id.btnAll to 0
+        ).forEach { (id, mode) ->
+            val selected = filterMode == mode
+            findViewById<MaterialButton>(id).apply {
+                backgroundTintList = ColorStateList.valueOf(if (selected) activeBg else inactiveBg)
+                setTextColor(if (selected) activeTxt else inactiveTxt)
+            }
+        }
 
         if (!initializedMonths) {
             initializedMonths = true
@@ -674,7 +691,7 @@ class MainActivity : AppCompatActivity() {
         tvExtraMetrics.setBackgroundColor(extraBg)
         tvWaterProgress.setTextColor(txtPrimary)
         tvHistoryTitle.setTextColor(txtSecondary)
-        btnTheme.text = if (light) "🌙" else "☀️"
+        btnTheme.text = ""
     }
 
     private fun showEditProfileDialog() {
