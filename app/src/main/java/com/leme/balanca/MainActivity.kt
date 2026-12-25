@@ -374,9 +374,14 @@ class MainActivity : AppCompatActivity() {
                     dlg.dismiss()
                     val intent = Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(apkUri, "application/vnd.android.package-archive")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        addFlags(
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        )
                     }
                     startActivity(intent)
+                    finish()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
