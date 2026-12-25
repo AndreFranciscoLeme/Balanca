@@ -595,10 +595,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        row.addView(left)
-        row.addView(right)
-
-        row.setOnLongClickListener {
+        val confirmDelete = {
             AlertDialog.Builder(this)
                 .setTitle("Excluir medição?")
                 .setMessage("${WeightStore.displayFormat.format(entry.timestamp)} • ${String.format(Locale("pt", "BR"), "%.2f kg", entry.weight)}")
@@ -609,6 +606,21 @@ class MainActivity : AppCompatActivity() {
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()
+        }
+
+        val btnDelete = TextView(this).apply {
+            text = "🗑️"
+            textSize = 18f
+            setPadding(24, 12, 8, 12)
+            setOnClickListener { confirmDelete() }
+        }
+
+        row.addView(left)
+        row.addView(right)
+        row.addView(btnDelete)
+
+        row.setOnLongClickListener {
+            confirmDelete()
             true
         }
 
