@@ -629,12 +629,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyTheme() {
         val light = WeightStore.isLightTheme(this)
-        val bg = if (light) Color.parseColor("#F2F6F7") else getColor(R.color.bg_dark)
-        val card = if (light) Color.WHITE else getColor(R.color.card_dark)
-        val border = if (light) Color.parseColor("#D5E1E6") else getColor(R.color.card_border)
-        val txtPrimary = if (light) Color.parseColor("#0D1B22") else getColor(R.color.text_primary)
-        val txtSecondary = if (light) Color.parseColor("#4F6670") else getColor(R.color.text_secondary)
-        val extraBg = if (light) Color.parseColor("#E8F2F5") else Color.parseColor("#0D222B")
+        val bg = if (light) Color.parseColor("#F3F4F7") else Color.parseColor("#0B1114")
+        val card = if (light) Color.WHITE else Color.parseColor("#151E22")
+        val border = if (light) Color.parseColor("#E6E8EE") else Color.parseColor("#243238")
+        val txtPrimary = if (light) Color.parseColor("#0F172A") else Color.parseColor("#F1F5F9")
+        val txtSecondary = if (light) Color.parseColor("#64748B") else Color.parseColor("#8FA3B0")
+        val extraBg = if (light) Color.parseColor("#F7F8FA") else Color.parseColor("#111A1E")
 
         rootLayout.setBackgroundColor(bg)
         window.statusBarColor = bg
@@ -650,12 +650,14 @@ class MainActivity : AppCompatActivity() {
         chartCard.strokeColor = border
         chart.setTheme(light)
 
-        val chipBg = if (light) Color.parseColor("#E3ECEF") else Color.parseColor("#253640")
-        val chipTxt = if (light) Color.parseColor("#0D1B22") else getColor(R.color.text_primary)
+        val chipBg = if (light) Color.parseColor("#FFFFFF") else Color.parseColor("#253640")
+        val chipTxt = if (light) Color.parseColor("#0F172A") else Color.parseColor("#F1F5F9")
         listOf(R.id.btn7d, R.id.btn30d, R.id.btnAll, R.id.btnBle, R.id.btnUpdate, R.id.btnTheme).forEach { id ->
             findViewById<MaterialButton>(id).apply {
                 backgroundTintList = ColorStateList.valueOf(chipBg)
                 setTextColor(chipTxt)
+                strokeColor = ColorStateList.valueOf(border)
+                strokeWidth = if (light) (1 * resources.displayMetrics.density).toInt() else 0
             }
         }
 
