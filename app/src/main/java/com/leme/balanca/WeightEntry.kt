@@ -175,28 +175,4 @@ object WeightStore {
         saveEntries(context, merged)
         return importedCount
     }
-
-    private fun importInitialCsv(context: Context): MutableList<WeightEntry> {
-        val list = mutableListOf<WeightEntry>()
-        try {
-            context.assets.open("historico_inicial.csv").use { stream ->
-                BufferedReader(InputStreamReader(stream)).useLines { lines ->
-                    lines.drop(1).forEach { line ->
-                        val parts = line.split(",")
-                        if (parts.size >= 2) {
-                            val date = csvFormat.parse(parts[0].trim())
-                            val w = parts[1].trim().toDoubleOrNull()
-                            val fat = if (parts.size >= 3) parts[2].trim().toDoubleOrNull() else null
-                            if (date != null && w != null) {
-                                list.add(WeightEntry(date.time, w, fat))
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (_: Exception) {
-        }
-        list.sortByDescending { it.timestamp }
-        return list
-    }
 }
