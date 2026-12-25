@@ -16,28 +16,39 @@
         android:gravity="center_vertical"
         android:layout_marginBottom="14dp">
 
-        <TextView
-            android:id="@+id/tvAppTitle"
+        <FrameLayout
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/ic_launcher_background"
+            android:padding="9dp">
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:src="@drawable/ic_scale"
+                android:contentDescription="Balança" />
+        </FrameLayout>
+
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Balança"
-            android:textColor="@color/text_primary"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnTheme"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:padding="0dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:text="☀️"
-            android:textSize="14sp"
-            android:layout_marginEnd="6dp"
-            app:cornerRadius="12dp" />
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/tvAppTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Balança"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Acompanhamento de peso"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnUpdate"
@@ -47,8 +58,25 @@
             android:padding="0dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:text="🔄"
-            android:textSize="14sp"
+            app:icon="@drawable/ic_refresh"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="18dp"
+            android:layout_marginEnd="6dp"
+            app:cornerRadius="12dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTheme"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:padding="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:icon="@drawable/ic_moon"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="18dp"
             android:layout_marginEnd="6dp"
             app:cornerRadius="12dp" />
 
@@ -57,7 +85,7 @@
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content"
             android:layout_height="38dp"
-            android:text="📡 Pesar"
+            android:text="Pesar"
             android:textSize="12sp"
             android:layout_marginEnd="6dp"
             app:cornerRadius="12dp" />
@@ -67,7 +95,7 @@
             android:layout_width="wrap_content"
             android:layout_height="38dp"
             android:text="+ Manual"
-            android:textColor="@color/bg_dark"
+            android:textColor="@color/text_primary"
             android:textSize="12sp"
             app:backgroundTint="@color/accent"
             app:cornerRadius="12dp" />
@@ -192,6 +220,19 @@
             android:paddingHorizontal="14dp"
             android:paddingVertical="10dp">
 
+            <FrameLayout
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="10dp"
+                android:background="#F1F5F9"
+                android:padding="8dp">
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:src="@drawable/ic_drop"
+                    android:contentDescription="Água" />
+            </FrameLayout>
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -201,7 +242,7 @@
                     android:id="@+id/tvWaterProgress"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="💧 Água hoje: 0,0 / 3,1 L"
+                    android:text="Água hoje: 0,0 / 3,1 L"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
